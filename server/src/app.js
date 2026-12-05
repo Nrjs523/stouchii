@@ -3,6 +3,7 @@ import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import { requireAuth } from './middleware/auth.js';
+import { a } from './middleware/asyncHandler.js';
 import authRoutes from './routes/auth.js';
 import transactionRoutes from './routes/transactions.js';
 import budgetRoutes, { readBudgets } from './routes/budgets.js';
@@ -22,19 +23,20 @@ export function createApp(db, { staticDir } = {}) {
   app.use('/api/groups', requireAuth, groupRoutes(db));
 
   // Tout l'état d'un coup : même forme que le StoreContext du front.
-  app.get('/api/state', requireAuth, (req, res) => {
-    const user = db.prepare('SELECT id, name, email FROM users WHERE id = ?').get(req.userId);
+  app.get('/api/state', requireAuth, a(async (req, res) => {
+    const user = await db.get('SELECT id, name, email FROM users WHERE id = ?', [req.userId]);
     if (!user) return res.status(401).json({ error: 'Utilisateur introuvable' });
-    const transactions = db
-      .prepare('SELECT id, type, amount, category, date, note FROM transactions WHERE user_id = ? ORDER BY date DESC, id DESC')
-      .all(req.userId);
-    res.json({ user, transactions, budgets: readBudgets(db, req.userId), goals: readGoals(db, req.userId) });
-  });
+    const [transactions, budgets, goals] = await Promise.all([
+      db.all('SELECT id, type, amount, category, date, note FROM transactions WHERE user_id = ? ORDER BY date DESC, id DESC', [req.userId]),
+      readBudgets(db, req.userId),
+      readGoals(db, req.userId),
+    ]);
+    res.json({ user, transactions, budgets, goals });
+  }));
 
   // Production : le même serveur envoie aussi le front React compilé (un seul lien, pas de CORS).
   if (staticDir && fs.existsSync(path.join(staticDir, 'index.html'))) {
     app.use(express.static(staticDir));
-    // Toute adresse hors /api renvoie index.html (React Router prend le relais)
     app.get(/^\/(?!api).*/, (_req, res) => res.sendFile(path.join(staticDir, 'index.html')));
   }
 

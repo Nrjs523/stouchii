@@ -1,13 +1,29 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { createApp } from '../src/app.js';
 import { openDb } from '../src/db.js';
 
-let server, base;
-before(() => new Promise((ok) => {
-  server = createApp(openDb(':memory:')).listen(0, () => { base = `http://localhost:${server.address().port}/api`; ok(); });
-}));
-after(() => server.close());
+let server, base, db, dbFile;
+before(async () => {
+  // Fichier temporaire : on ne touche JAMAIS à la vraie base (Turso), même si un .env existe.
+  dbFile = path.join(os.tmpdir(), `stouchi-test-${process.pid}-${Date.now()}.db`);
+  db = await openDb(`file:${dbFile}`, null);
+  await new Promise((ok) => {
+    server = createApp(db).listen(0, () => { base = `http://localhost:${server.address().port}/api`; ok(); });
+  });
+});
+after(() => {
+  server.closeAllConnections?.();
+  server.close();
+  db.close();
+   // Nettoyage « au mieux » : sous Windows le fichier peut rester verrouillé un instant (EPERM), ce n'est pas grave.
+  for (const s of ['', '-wal', '-shm', '-journal']) {
+    try { fs.rmSync(dbFile + s, { force: true }); } catch { /* fichier temporaire, effacé plus tard par l'OS */ }
+  }
+});
 
 const call = async (method, path, body, token) => {
   const res = await fetch(base + path, {

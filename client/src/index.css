@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest: #04503a;
+  --color-forest-2: #0b6a4b;
+  --color-lime: #c6f25c;
+  --color-brand: #0b6a4b;
+  --color-warn: #b45309;
+  --color-ink: #14201b;
+  --color-ground: #f4f6f1;
+  --color-muted: #5b6760;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Outfit", "Inter", system-ui, sans-serif;
+}
+
+body { @apply bg-ground text-ink antialiased; }
+h1, h2, h3 { font-family: var(--font-display); }
+:focus-visible { outline: 2px solid var(--color-forest-2); outline-offset: 2px; }
+
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.toast-enter { animation: toast-in 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .toast-enter, .animate-pulse { animation: none; } }
+
+@layer components {
+  .card { @apply bg-white rounded-2xl p-5 shadow-sm ring-1 ring-black/5; }
+  .input { @apply w-full rounded-xl border border-gray-300 bg-white px-3 min-h-11 text-base; }
+  .btn-primary, .btn-secondary, .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 min-h-11 font-semibold transition cursor-pointer disabled:opacity-60;
+  }
+  .btn-primary { @apply bg-forest text-white hover:bg-forest-2; }
+  .btn-secondary { @apply bg-gray-100 text-ink hover:bg-gray-200; }
+  .btn-danger { @apply bg-orange-50 text-warn hover:bg-orange-100; }
+  .chip { @apply px-4 min-h-11 inline-flex items-center rounded-full text-sm font-semibold cursor-pointer transition; }
+}

@@ -9,7 +9,28 @@ export async function seedDemo(db) {
   const done = [];
 
   let user = await db.get('SELECT id FROM users WHERE email = ?', ['demo@stouchi.tn']);
+  let created = false;
   if (!user) {
+    const budgets = { Alimentation: 250000, Transport: 60000, Café: 60000, Abonnement: 40000, Sortie: 120000 };
+    const id = await db.transaction(async (tx) => {
+      const { lastInsertRowid: uid } = await tx.run(
+        'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
+        ['Yassine', 'demo@stouchi.tn', bcrypt.hashSync('demo1234', 10)]
+      );
+      for (const [c, l] of Object.entries(budgets))
+        await tx.run('INSERT INTO budgets (user_id, category, limit_amount) VALUES (?, ?, ?)', [uid, c, l]);
+      return uid;
+    });
+    user = { id };
+    created = true;
+    done.push('compte démo créé');
+  }
+
+  // Répare les opérations démo mal enregistrées (montant et catégorie inversés dans l'ancienne version).
+  const bad = await db.run("DELETE FROM transactions WHERE user_id = ? AND typeof(amount) <> 'integer'", [user.id]);
+  if (bad.changes > 0) done.push('opérations démo réparées');
+
+  if (created || bad.changes > 0) {
     const txs = [
       ['income', 'Bourse', 300000, 1, 'Bourse du mois'],
       ['income', 'Famille', 150000, 2, "Flous men l'dar"],
@@ -21,20 +42,13 @@ export async function seedDemo(db) {
       ['expense', 'Alimentation', 22500, 12, 'Cafétéria'],
       ['expense', 'Café', 6000, 14, 'Café avec les amis'],
     ];
-    const budgets = { Alimentation: 250000, Transport: 60000, Café: 60000, Abonnement: 40000, Sortie: 120000 };
-    const id = await db.transaction(async (tx) => {
-      const { lastInsertRowid: uid } = await tx.run(
-        'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
-        ['Yassine', 'demo@stouchi.tn', bcrypt.hashSync('demo1234', 10)]
-      );
+    await db.transaction(async (tx) => {
       for (const [type, cat, amount, day, note] of txs)
-        await tx.run('INSERT INTO transactions (user_id, type, amount, category, date, note) VALUES (?, ?, ?, ?, ?, ?)', [uid, type, cat, amount, d(day), note]);
-      for (const [c, l] of Object.entries(budgets))
-        await tx.run('INSERT INTO budgets (user_id, category, limit_amount) VALUES (?, ?, ?)', [uid, c, l]);
-      return uid;
+        await tx.run(
+          'INSERT INTO transactions (user_id, type, amount, category, date, note) VALUES (?, ?, ?, ?, ?, ?)',
+          [user.id, type, amount, cat, d(day), note]
+        );
     });
-    user = { id };
-    done.push('compte démo créé');
   }
 
   if (!(await db.get('SELECT 1 AS x FROM goals WHERE user_id = ?', [user.id]))) {

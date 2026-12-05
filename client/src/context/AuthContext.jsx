@@ -24,8 +24,10 @@ export function AuthProvider({ children }) {
   const login = async (email, password) =>
     startSession(await api('/auth/login', { method: 'POST', body: { email, password } }));
 
-  const register = async (name, email, password) =>
-    startSession(await api('/auth/register', { method: 'POST', body: { name, email, password } }));
+    // On crée le compte mais on ne connecte PAS : l'utilisateur retourne sur la page de connexion.
+  const register = async (name, email, password) => {
+    await api('/auth/register', { method: 'POST', body: { name, email, password } });
+  };
 
   const logout = useCallback(() => {
     setToken(null);

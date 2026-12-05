@@ -13,16 +13,26 @@ export default function Login() {
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    setNotice('');
     setBusy(true);
     try {
-      if (mode === 'login') await login(form.email, form.password);
-      else await register(form.name, form.email, form.password);
+      if (mode === 'login') {
+        await login(form.email, form.password);
+      } else {
+        await register(form.name, form.email, form.password);
+        // Inscription réussie : retour à la connexion, e-mail déjà rempli
+        setMode('login');
+        setForm({ name: '', email: form.email, password: '' });
+        setNotice('Compte créé ! Connecte-toi pour continuer.');
+        setBusy(false);
+      }
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -72,9 +82,10 @@ export default function Login() {
           </label>
 
           {error && <p className="text-sm text-warn font-semibold" role="alert">{error}</p>}
+          {notice && <p className="text-sm text-forest font-semibold" role="status">{notice}</p>}
 
           <button disabled={busy} className="btn-primary w-full">{mode === 'login' ? 'Se connecter' : 'S’inscrire'}</button>
-          <button type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }} className="w-full text-sm font-semibold underline text-muted min-h-11">
+          <button type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); setNotice(''); }} className="w-full text-sm font-semibold underline text-muted min-h-11">
             {mode === 'login' ? 'Pas de compte ? Inscris-toi' : 'Déjà un compte ? Connecte-toi'}
           </button>
           {mode === 'login' && (
